@@ -33,6 +33,7 @@ Eject the volume (Finder, or the eject button in the app window) to close the ar
 - Other formats are rewritten in their original format and compression (e.g. `.tar.gz` stays tar + gzip). On first access the whole archive is extracted to a temporary folder, since these formats have no random access.
 - macOS bookkeeping files (`.DS_Store`, `._*` AppleDouble files, `.TemporaryItems`, ...) live in memory only and are never written to the archive.
 - If saving fails on eject, you are offered **Save a Copy...** to write the archive elsewhere.
+- The app follows the archive file the way Finder follows an open folder: if it is renamed or moved while open (including to the Trash), the volume keeps working and changes are saved to its new location. If it is deleted permanently, the volume is ejected and unsaved changes are discarded.
 
 ## Formats
 
@@ -74,6 +75,6 @@ Debugging: `"Archive Folders.app/Contents/MacOS/ArchiveFolders" --serve file.zip
 - Finder shows the volume as having 0 bytes free. macOS's WebDAV client hangs while mounting a browsable volume whose server reports quota, so none is reported. Copying in works regardless.
 - Files appear with permissions `rwx------` (the WebDAV client's fixed mode), and files dragged out get that mode.
 - Finder tags, extended attributes and resource forks of files dragged in are not stored in the archive.
-- Changes made to the archive file by other apps while it is open are not detected and are overwritten on the next save.
+- Changes made to the archive file by other apps while it is open are not detected and are overwritten on the next save. An app that saves by replacing the file counts as a permanent delete, so the volume is ejected.
 - Encrypted zip entries can't be opened.
 - If the app is killed while an archive is open, the volume stays mounted but unusable until the next launch, which unmounts it.

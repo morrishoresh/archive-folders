@@ -15,6 +15,7 @@ final class OpenArchive: ObservableObject, Identifiable {
         self.server = server
         self.mountURL = mountURL
         session.onStatusChange = { [weak self] in self?.status = $0 }
+        session.tracker.onMove = { [weak self] in self?.objectWillChange.send() }
     }
 
     var statusText: String {
@@ -50,7 +51,7 @@ final class AppModel: ObservableObject {
 
     func open(_ url: URL) {
         let url = url.resolvingSymlinksInPath()
-        if let existing = archives.first(where: { $0.session.archiveURL == url }) {
+        if let existing = archives.first(where: { $0.session.tracker.isSameFile(as: url) }) {
             NSWorkspace.shared.open(existing.mountURL)
             return
         }
@@ -72,6 +73,9 @@ final class AppModel: ObservableObject {
                 self.opening.remove(url)
                 switch result {
                 case .success(let archive):
+                    archive.session.tracker.onDelete = { [weak archive] in
+                        if let archive { self.archiveDeleted(archive) }
+                    }
                     self.archives.append(archive)
                     NSWorkspace.shared.open(archive.mountURL)
                 case .failure(let error):
@@ -109,6 +113,19 @@ final class AppModel: ObservableObject {
                 if alert.runModal() == .alertSecondButtonReturn {
                     if Mounter.unmount(archive.mountURL, force: true) { self.volumeUnmounted(archive.mountURL) }
                 }
+            }
+        }
+    }
+
+    /// The archive file was deleted permanently: eject its volume, like Finder closes a window whose folder is deleted.
+    private func archiveDeleted(_ archive: OpenArchive) {
+        guard !archive.finishing else { return }
+        archive.closing = true
+        let mount = archive.mountURL
+        DispatchQueue.global(qos: .userInitiated).async {
+            let unmounted = Mounter.unmount(mount, force: true)
+            DispatchQueue.main.async {
+                if unmounted { self.volumeUnmounted(mount) } else { archive.closing = false }
             }
         }
     }

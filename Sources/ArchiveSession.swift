@@ -82,7 +82,10 @@ final class ArchiveSession {
         case failed(String)
     }
 
-    let archiveURL: URL
+    /// Follows the archive file when it is renamed or moved (e.g. to the Trash).
+    let tracker: FileTracker
+    /// The archive file's current location.
+    var archiveURL: URL { tracker.url }
     let displayName: String
     let formatName: String
     private(set) var readOnly: Bool
@@ -121,36 +124,37 @@ final class ArchiveSession {
     private static let commitDelay: TimeInterval = 1.5
 
     init(url: URL) throws {
-        archiveURL = url.resolvingSymlinksInPath()
-        displayName = archiveURL.lastPathComponent
+        let fileURL = url.resolvingSymlinksInPath()
+        tracker = try FileTracker(url: fileURL)
+        displayName = fileURL.lastPathComponent
         let fm = FileManager.default
         tempDir = fm.temporaryDirectory.appendingPathComponent("ArchiveFolders-\(UUID().uuidString)")
         for sub in ["put", "extract", "la"] {
             try fm.createDirectory(at: tempDir.appendingPathComponent(sub), withIntermediateDirectories: true)
         }
-        let attrs = try fm.attributesOfItem(atPath: archiveURL.path)
+        let attrs = try fm.attributesOfItem(atPath: fileURL.path)
         let fileDate = attrs[.modificationDate] as? Date ?? Date()
         root = Node(name: "", isDirectory: true, date: fileDate)
 
         let size = (attrs[.size] as? NSNumber)?.uint64Value ?? 0
-        let ext = archiveURL.pathExtension.lowercased()
+        let ext = fileURL.pathExtension.lowercased()
         var magic: [UInt8] = []
-        if size >= 4, let f = try? RandomAccessFile(url: archiveURL) { magic = (try? f.read(at: 0, count: 4)) ?? [] }
+        if size >= 4, let f = try? RandomAccessFile(url: fileURL) { magic = (try? f.read(at: 0, count: 4)) ?? [] }
         let looksZip = magic.count == 4 && magic[0] == 0x50 && magic[1] == 0x4b && [3, 5, 7].contains(magic[2])
 
-        var writable = access(archiveURL.path, W_OK) == 0
-            && access(archiveURL.deletingLastPathComponent().path, W_OK) == 0
+        var writable = access(fileURL.path, W_OK) == 0
+            && access(fileURL.deletingLastPathComponent().path, W_OK) == 0
         var zipToLoad: ZipReader?
         var laToLoad: LAListing?
         if size == 0 && ext == "zip" {
             format = .zip(comment: [])
             formatName = "ZIP"
-        } else if looksZip || ["zip", "jar", "epub", "apk", "ipa", "cbz"].contains(ext), let reader = try? ZipReader(url: archiveURL) {
+        } else if looksZip || ["zip", "jar", "epub", "apk", "ipa", "cbz"].contains(ext), let reader = try? ZipReader(url: fileURL) {
             format = .zip(comment: reader.comment)
             formatName = "ZIP"
             zipToLoad = reader
         } else {
-            let listing = try LibArchive.list(archiveURL)
+            let listing = try LibArchive.list(fileURL)
             format = .libarchive(format: listing.format, filters: listing.filters)
             formatName = listing.formatName
             writable = writable && LibArchive.canWrite(format: listing.format, filters: listing.filters)
@@ -538,6 +542,8 @@ final class ArchiveSession {
     }
 
     private func commit(to destination: URL? = nil) throws {
+        // Deleted permanently: unsaved changes are discarded rather than recreating the file.
+        if destination == nil && tracker.isDeleted { return }
         if case .libarchive = format {
             do { try ensureLAExtracted() } catch { status = .failed("\(error)"); throw error }
         }
@@ -579,8 +585,13 @@ final class ArchiveSession {
             if let mode = (try? fm.attributesOfItem(atPath: archiveURL.path))?[.posixPermissions] as? NSNumber {
                 chmod(tmp.path, mode_t(mode.uint16Value))
             }
-            guard rename(tmp.path, finalURL.path) == 0 else {
-                throw ArchiveError.io("Cannot replace \(finalURL.lastPathComponent): \(String(cString: strerror(errno)))")
+            if let destination {
+                guard rename(tmp.path, destination.path) == 0 else {
+                    throw ArchiveError.io("Cannot replace \(destination.lastPathComponent): \(String(cString: strerror(errno)))")
+                }
+            } else {
+                // Replaces the archive wherever it is now, in case it was moved during the save.
+                try tracker.replace(with: tmp)
             }
         } catch {
             try? fm.removeItem(at: tmp)
