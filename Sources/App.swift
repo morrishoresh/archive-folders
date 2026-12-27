@@ -56,7 +56,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        urls.forEach(model.open)
+        for url in urls {
+            // A folder comes from New Zip Archive in Finder's right-click menu (FinderMenu).
+            if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                model.createZip(in: url)
+            } else {
+                model.open(url)
+            }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -75,6 +82,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openArchiveService(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         let urls = pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         urls.forEach(model.open)
+    }
+
+    /// Finder › Services › New Zip Archive: next to the selected item. Unlike FinderMenu, it also works in folders synced
+    /// by iCloud, where Finder leaves out other apps' extensions.
+    @objc(newArchiveService:userData:error:)
+    func newArchiveService(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let urls = pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        // A file reference URL has no usable parent, so it is turned into a path first.
+        guard let item = urls.first.map({ URL(fileURLWithPath: $0.path) }) else { return }
+        model.createZip(in: item.deletingLastPathComponent())
     }
 
     @objc func showWindow() {
@@ -111,6 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.archives.forEach(model.eject)
     }
 
+    @MainActor @objc private func showShortcuts() {
+        ShortcutsWindow.show(AppShortcuts.all)
+    }
+
     private func buildMenu() -> NSMenu {
         let main = NSMenu()
         let appItem = NSMenuItem()
@@ -144,6 +165,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowItem.submenu = windowMenu
         NSApp.windowsMenu = windowMenu
         main.addItem(windowItem)
+
+        let helpItem = NSMenuItem()
+        let helpMenu = NSMenu(title: "Help")
+        helpMenu.addItem(withTitle: "Keyboard Shortcuts…", action: #selector(showShortcuts), keyEquivalent: "")
+        helpItem.submenu = helpMenu
+        NSApp.helpMenu = helpMenu
+        main.addItem(helpItem)
         return main
     }
 }

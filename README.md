@@ -10,7 +10,10 @@ Open an archive any of these ways:
 - Right-click > Open With > Archive Folders.
 - Right-click > Services (or Quick Actions) > **Open Archive as Folder** (available after `./build.sh install`).
 - Drop it on the Archive Folders window or Dock icon, or File > Open Archive... (⌘O).
+- Right-click in a Finder window > **New Zip Archive** creates an empty zip in that folder and opens it (available after `./build.sh install`; turned on or off in System Settings > General > Login Items & Extensions). Finder leaves this item out of folders synced by iCloud, including the desktop with Desktop & Documents Folders on.
+- Right-click a file or folder > Services > **New Zip Archive** does the same next to that item, and also works in folders synced by iCloud.
 - File > New Zip Archive... (⌘N) creates an empty zip and opens it.
+- Help > Keyboard Shortcuts... lists all shortcuts.
 
 The archive mounts as a volume named after the file (e.g. `/Volumes/Photos.zip`) and a Finder window opens on it. In Finder:
 
@@ -62,7 +65,7 @@ This approach needs no system extension, kernel extension or developer-signed en
 
 ```sh
 ./build.sh            # builds "build/Archive Folders.app"
-./build.sh install    # also copies it to /Applications and registers the Services menu item
+./build.sh install    # also copies it to /Applications and registers the Services menu items and the Finder extension
 ```
 
 Requires Xcode (SwiftUI macros are not in the Command Line Tools). macOS 14+.

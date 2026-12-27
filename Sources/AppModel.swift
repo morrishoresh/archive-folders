@@ -97,6 +97,24 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Creates an empty zip named like Finder's new items: Archive.zip, Archive 2.zip, ...
+    func createZip(in folder: URL) {
+        var number = 1
+        while true {
+            let url = folder.appendingPathComponent(number == 1 ? "Archive.zip" : "Archive \(number).zip")
+            do {
+                try Data().write(to: url, options: .withoutOverwriting)
+                open(url)
+                return
+            } catch CocoaError.fileWriteFileExists {
+                number += 1
+            } catch {
+                NSAlert(error: error).runModal()
+                return
+            }
+        }
+    }
+
     // MARK: Closing
 
     func eject(_ archive: OpenArchive) {

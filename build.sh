@@ -70,6 +70,16 @@ xcrun swiftc -O -swift-version 5 -parse-as-library -target "$TARGET" \
     -import-objc-header Sources/Bridging.h -larchive \
     Sources/*.swift -o "$APP/Contents/MacOS/ArchiveFolders"
 cp Info.plist "$APP/Contents/Info.plist"
+
+# Finder extension: New Zip Archive in the right-click menu. Finder only loads it sandboxed.
+MENU="$APP/Contents/PlugIns/FinderMenu.appex"
+mkdir -p "$MENU/Contents/MacOS"
+xcrun swiftc -O -swift-version 5 -parse-as-library -application-extension -module-name FinderMenu -target "$TARGET" \
+    -framework FinderSync -Xlinker -e -Xlinker _NSExtensionMain \
+    FinderMenu/FinderMenu.swift -o "$MENU/Contents/MacOS/FinderMenu"
+cp FinderMenu/Info.plist "$MENU/Contents/Info.plist"
+sign "$MENU" --entitlements FinderMenu/FinderMenu.entitlements
+
 sign "$APP"
 echo "Built $APP"
 
@@ -79,5 +89,22 @@ if $INSTALL; then
     cp -R "$APP" /Applications/
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/$NAME.app"
     /System/Library/CoreServices/pbs -update
+
+    # Register and turn on the Finder extension. Replacing the app can drop the registration a moment later, so this
+    # repeats until it is listed as on ("+"). Finder then starts the new version by itself.
+    EXTENSION=local.morris.archive-folders.finder-menu
+    pkill -x FinderMenu || true
+    REGISTERED=false
+    for _ in {1..10}; do
+        pluginkit -a "/Applications/$NAME.app/Contents/PlugIns/FinderMenu.appex" || true
+        pluginkit -e use -i "$EXTENSION" || true
+        sleep 1
+        if [[ "$(pluginkit -m -i "$EXTENSION")" == *+* ]]; then REGISTERED=true; break; fi
+    done
+    if ! $REGISTERED; then
+        echo "The Finder extension could not be turned on. Turn it on in System Settings > General > Login Items & Extensions." >&2
+        exit 1
+    fi
+    echo "Registered the Services items and the Finder extension"
     echo "Installed /Applications/$NAME.app"
 fi
