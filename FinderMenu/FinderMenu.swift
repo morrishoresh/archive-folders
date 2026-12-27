@@ -19,8 +19,7 @@ final class FinderMenu: FIFinderSync {
     }
 
     /// With iCloud's Desktop & Documents on, Finder did not report these folders until they were watched by name. The
-    /// desktop itself still gets no menu item then; the New Zip Archive service covers it. The sandbox's home directory
-    /// is the extension's container, so the real one is read from the user database.
+    /// sandbox's home directory is the extension's container, so the real one is read from the user database.
     private static let iCloudFolders: [URL] = {
         guard let home = getpwuid(getuid())?.pointee.pw_dir else { return [] }
         let url = URL(fileURLWithPath: String(cString: home), isDirectory: true)
@@ -52,8 +51,9 @@ final class FinderMenu: FIFinderSync {
         guard let folder = FIFinderSyncController.default().targetedURL() else { return }
         // <app>/Contents/PlugIns/FinderMenu.appex
         let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        NSWorkspace.shared.open([folder], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if let error { NSLog("Could not hand the folder to Archive Folders: \(error)") }
+        FinderMenuRequest.send(folder: folder)
+        NSWorkspace.shared.open([FinderMenuRequest.url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error { log.error("Could not open Archive Folders: \(error, privacy: .public)") }
         }
     }
 }

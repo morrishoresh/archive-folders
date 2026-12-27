@@ -57,11 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
-            // A folder comes from New Zip Archive in Finder's right-click menu (FinderMenu).
-            if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
-                model.createZip(in: url)
-            } else {
+            if url.isFileURL {
                 model.open(url)
+            } else if url == FinderMenuRequest.url, let folder = FinderMenuRequest.receive() {
+                model.createZip(in: folder)
             }
         }
     }
@@ -84,8 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         urls.forEach(model.open)
     }
 
-    /// Finder › Services › New Zip Archive: next to the selected item. Unlike FinderMenu, it also works in folders synced
-    /// by iCloud, where Finder leaves out other apps' extensions.
+    /// Finder › Services › New Zip Archive: next to the selected item. Does not depend on the FinderMenu
+    /// extension, which Finder can leave out of folders synced by iCloud.
     @objc(newArchiveService:userData:error:)
     func newArchiveService(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         let urls = pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []

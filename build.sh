@@ -76,7 +76,7 @@ MENU="$APP/Contents/PlugIns/FinderMenu.appex"
 mkdir -p "$MENU/Contents/MacOS"
 xcrun swiftc -O -swift-version 5 -parse-as-library -application-extension -module-name FinderMenu -target "$TARGET" \
     -framework FinderSync -Xlinker -e -Xlinker _NSExtensionMain \
-    FinderMenu/FinderMenu.swift -o "$MENU/Contents/MacOS/FinderMenu"
+    FinderMenu/FinderMenu.swift Sources/FinderMenuRequest.swift -o "$MENU/Contents/MacOS/FinderMenu"
 cp FinderMenu/Info.plist "$MENU/Contents/Info.plist"
 sign "$MENU" --entitlements FinderMenu/FinderMenu.entitlements
 

@@ -53,17 +53,17 @@
                 <string>public.archive</string>
             </array>
         </dict>
-        <!-- FinderMenu is sandboxed, so it can only open folders with an app that declares them. -->
+    </array>
+    <key>CFBundleURLTypes</key>
+    <array>
         <dict>
-            <key>CFBundleTypeName</key>
-            <string>Folder</string>
+            <key>CFBundleURLName</key>
+            <string>New Zip Archive from FinderMenu</string>
             <key>CFBundleTypeRole</key>
-            <string>Viewer</string>
-            <key>LSHandlerRank</key>
-            <string>None</string>
-            <key>LSItemContentTypes</key>
+            <string>Editor</string>
+            <key>CFBundleURLSchemes</key>
             <array>
-                <string>public.folder</string>
+                <string>archive-folders</string>
             </array>
         </dict>
     </array>
